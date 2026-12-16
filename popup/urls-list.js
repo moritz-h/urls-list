@@ -1,6 +1,7 @@
 let resetBtn = document.querySelector('.reset');
 let openBtn = document.querySelector('.open');
 let copyBtn = document.querySelector('.copy');
+let copyWithTitlesBtn = document.querySelector('.copyWithTitles');
 let saveBtn = document.querySelector('.save');
 let sortAscBtn = document.querySelector('.sortAsc');
 let sortDescBtn = document.querySelector('.sortDesc');
@@ -16,10 +17,13 @@ browser.storage.sync.get().then(settings => {
   console.log(`Error: ${error}`);
 });
 
+let listedTabs = [];
+
 function listTabs() {
   disableFilterMode();
 
   browser.tabs.query({currentWindow: true}).then((tabs) => {
+    listedTabs = tabs;
     let urls = '';
     for (let tab of tabs) {
       urls += tab.url + '\n';
@@ -60,6 +64,27 @@ function copy() {
   // workaround to not have text selected after button click
   urlText.value = '';
   urlText.value = tmp;
+}
+
+function copyWithTitles() {
+  // Match repeated URLs in tab order, even after filtering or sorting.
+  let titles = new Map();
+  for (let tab of listedTabs) {
+    if (!titles.has(tab.url)) {
+      titles.set(tab.url, []);
+    }
+    titles.get(tab.url).push((tab.title || '').replace(/\s+/g, ' ').trim());
+  }
+
+  let text = urlText.value.split('\n').map(line => {
+    let title = titles.get(line.trim())?.shift();
+    return title ? title + '\t' + line : line;
+  }).join('\n');
+
+  navigator.clipboard.writeText(text).catch(error => {
+    console.error(error);
+    alert('Writing to clipboard is not possible!');
+  });
 }
 
 function save() {
@@ -165,6 +190,7 @@ document.addEventListener('DOMContentLoaded', listTabs);
 resetBtn.addEventListener('click', listTabs);
 openBtn.addEventListener('click', open);
 copyBtn.addEventListener('click', copy);
+copyWithTitlesBtn.addEventListener('click', copyWithTitles);
 saveBtn.addEventListener('click', save);
 sortAscBtn.addEventListener('click', sortAsc);
 sortDescBtn.addEventListener('click', sortDesc);
